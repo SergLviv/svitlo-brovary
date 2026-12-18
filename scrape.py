@@ -59,9 +59,9 @@ def convert(fact):
 
 if __name__ == "__main__":
     html = fetch_html()
-    open("raw.html", "w", encoding="utf-8").write(html)
     fact = find_fact(html)
     if not fact:
+        open("debug.html", "w", encoding="utf-8").write(html)  # лише для налагодження, у репозиторій не потрапляє
         print("Не знайшов DisconSchedule.fact: сайт заблокував або змінив формат")
         sys.exit(1)
     res = convert(fact)
