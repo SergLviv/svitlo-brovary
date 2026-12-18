@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18T16:47:05+00:00",
+ "updated": "2026-12-18T17:44:23+00:00",
  "source": "https://www.dtek-krem.com.ua/ua/shutdowns",
  "queues": {
   "1.1": {
@@ -162,7 +162,7 @@
     ],
     [
      960,
-     1320
+     1140
     ]
    ]
   },
