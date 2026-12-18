@@ -19,5 +19,12 @@ jobs:
         run: |
           git config user.name "bot"
           git config user.email "bot@users.noreply.github.com"
-          git add schedule.json raw.html
+          git add schedule.json
           git diff --cached --quiet || (git commit -m "update schedule" && git push)
+      - name: Debug page on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug
+          path: debug.html
+          if-no-files-found: ignore
