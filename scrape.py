@@ -1,19 +1,44 @@
-import json, re, sys, datetime
+import json, re, sys, time, datetime
 from zoneinfo import ZoneInfo
 KYIV = ZoneInfo("Europe/Kyiv")
 URL = "https://www.dtek-krem.com.ua/ua/shutdowns"
 
 
-def fetch_html():
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
+
+def fetch_fact():
+    """До 3 спроб. Повертає (fact, html). Друкує діагностику в лог Actions."""
     from playwright.sync_api import sync_playwright
+    last = ""
     with sync_playwright() as p:
-        b = p.chromium.launch()
-        page = b.new_page(locale="uk-UA", user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36")
-        page.goto(URL, wait_until="domcontentloaded", timeout=60000)
-        page.wait_for_timeout(6000)
-        html = page.content()
-        b.close()
-    return html
+        for attempt in range(1, 4):
+            b = p.chromium.launch()
+            try:
+                ctx = b.new_context(locale="uk-UA", timezone_id="Europe/Kyiv",
+                                    viewport={"width": 1366, "height": 900}, user_agent=UA)
+                page = ctx.new_page()
+                page.goto(URL, wait_until="domcontentloaded", timeout=60000)
+                try:
+                    page.wait_for_function("window.DisconSchedule && window.DisconSchedule.fact", timeout=20000)
+                except Exception:
+                    page.wait_for_timeout(5000)
+                fact = page.evaluate("() => (window.DisconSchedule && window.DisconSchedule.fact) || null")
+                html = page.content()
+                if not fact:
+                    fact = find_fact(html)
+                low = html.lower()
+                marks = [w for w in ("incapsula", "captcha", "just a moment", "access denied", "cloudflare", "403") if w in low]
+                print(f"спроба {attempt}: title={page.title()!r}, html={len(html)} байт, fact={'є' if fact else 'немає'}, ознаки блокування={marks}")
+                last = html
+                if fact:
+                    return fact, html
+            except Exception as e:
+                print(f"спроба {attempt}: помилка {e}")
+            finally:
+                b.close()
+            time.sleep(15 * attempt)
+    return None, last
 
 
 def find_fact(html):
@@ -58,8 +83,7 @@ def convert(fact):
 
 
 if __name__ == "__main__":
-    html = fetch_html()
-    fact = find_fact(html)
+    fact, html = fetch_fact()
     if not fact:
         open("debug.html", "w", encoding="utf-8").write(html)  # лише для налагодження, у репозиторій не потрапляє
         print("Не знайшов DisconSchedule.fact: сайт заблокував або змінив формат")
